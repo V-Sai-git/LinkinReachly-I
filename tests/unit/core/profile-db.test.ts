@@ -100,6 +100,12 @@ describe('calculateDurationMonths', () => {
   it('returns 0 for unparseable dates', () => {
     expect(calculateDurationMonths('garbage', 'nonsense')).toBe(0)
   })
+
+  it('returns 0 for reversed date ranges (start after end)', () => {
+    // Before fix: Math.max(1, -11) = 1, silently corrupting totalYearsExperience
+    expect(calculateDurationMonths('Dec 2023', 'Jan 2023')).toBe(0)
+    expect(calculateDurationMonths('Jan 2025', 'Jan 2020')).toBe(0)
+  })
 })
 
 describe('calculateRecencyWeight', () => {

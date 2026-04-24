@@ -147,6 +147,7 @@ export function calculateDurationMonths(startDate: string, endDate: string): num
 
   const months = (end.getFullYear() - start.getFullYear()) * 12
     + (end.getMonth() - start.getMonth())
+  if (months < 0) return 0 // start is after end: malformed range, don't corrupt totals
   return Math.max(1, months)
 }
 

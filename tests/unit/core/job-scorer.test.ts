@@ -180,6 +180,93 @@ describe('scoreJobFitHeuristic', () => {
   })
 })
 
+describe('scoreSeniorityFit — junior/intern levels register correctly', () => {
+  // These cases caught the extractSeniorityLevel bug where Math.max(best=3, level)
+  // silently discarded any seniority level below 3 (intern=1, junior/entry=2).
+
+  function makeEntryWithRole(role: string, recencyWeight = 1.0) {
+    return {
+      id: 'x',
+      type: 'experience' as const,
+      role,
+      company: 'Acme',
+      location: '',
+      startDate: 'Jan 2023',
+      endDate: 'Present',
+      durationMonths: 12,
+      skills: [],
+      metrics: [],
+      domain: [],
+      experienceType: 'engineer',
+      bullets: [],
+      recencyWeight,
+    }
+  }
+
+  it('senior profile applying to junior job gets a meaningful seniority penalty', () => {
+    const seniorProfile = makeProfile({
+      entries: [makeEntryWithRole('Senior Software Engineer')]
+    })
+    const juniorJob = makeJob({ title: 'Junior Developer', description: '' })
+    const result = scoreJobFitHeuristic(seniorProfile, juniorJob)
+    // Profile level=4 (senior), job level=2 (junior) → diff=2 → seniorityFit=55
+    // Before fix: job was misread as level 3, diff=1, score=80
+    expect(result.dimensions.seniorityFit).toBe(55)
+  })
+
+  it('junior profile applying to senior job gets a meaningful seniority penalty', () => {
+    const juniorProfile = makeProfile({
+      entries: [makeEntryWithRole('Junior Software Engineer')]
+    })
+    const seniorJob = makeJob({ title: 'Senior Software Engineer', description: '' })
+    const result = scoreJobFitHeuristic(juniorProfile, seniorJob)
+    // Profile level=2 (junior), job level=4 (senior) → diff=2 → seniorityFit=55
+    // Before fix: profile was misread as level 3, diff=1, score=80
+    expect(result.dimensions.seniorityFit).toBe(55)
+  })
+
+  it('intern applying to senior job gets a large seniority penalty', () => {
+    const internProfile = makeProfile({
+      entries: [makeEntryWithRole('Software Engineering Intern')]
+    })
+    const seniorJob = makeJob({ title: 'Senior Software Engineer', description: '' })
+    const result = scoreJobFitHeuristic(internProfile, seniorJob)
+    // Profile level=1 (intern), job level=4 (senior) → diff=3 → seniorityFit=max(10, 55-20)=35
+    // Before fix: intern profile misread as level 3, diff=1, score=80
+    expect(result.dimensions.seniorityFit).toBe(35)
+  })
+
+  it('junior profile applying to a junior job is a seniority match', () => {
+    const juniorProfile = makeProfile({
+      entries: [makeEntryWithRole('Junior Software Engineer')]
+    })
+    const juniorJob = makeJob({ title: 'Junior Developer', description: '' })
+    const result = scoreJobFitHeuristic(juniorProfile, juniorJob)
+    // Profile level=2, job level=2 → diff=0 → seniorityFit=100
+    expect(result.dimensions.seniorityFit).toBe(100)
+  })
+
+  it('intern applying to an intern job is a seniority match', () => {
+    const internProfile = makeProfile({
+      entries: [makeEntryWithRole('Software Engineering Intern')]
+    })
+    const internJob = makeJob({ title: 'Engineering Intern Summer 2025', description: '' })
+    const result = scoreJobFitHeuristic(internProfile, internJob)
+    // Profile level=1, job level=1 → diff=0 → seniorityFit=100
+    expect(result.dimensions.seniorityFit).toBe(100)
+  })
+
+  it('title with no seniority keyword defaults to mid-level (3)', () => {
+    const midProfile = makeProfile({
+      entries: [makeEntryWithRole('Software Engineer')]
+    })
+    const midJob = makeJob({ title: 'Software Engineer', description: '' })
+    const result = scoreJobFitHeuristic(midProfile, midJob)
+    // Both default to 3 → diff=0 → seniorityFit=100
+    expect(result.dimensions.seniorityFit).toBe(100)
+  })
+})
+
 describe('rankJobsByFit', () => {
   const profile = makeProfile()
 

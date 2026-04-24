@@ -83,13 +83,15 @@ const SENIORITY_LEVELS: Array<{ patterns: RegExp[]; level: number }> = [
 // ── Helper functions ──────────────────────────────────────────────────────
 
 function extractSeniorityLevel(title: string): number {
-  let best = 3 // default mid-level
+  // Track matched levels separately so junior/intern patterns (levels 1-2)
+  // aren't silently discarded by a mid-level default in Math.max.
+  let matched: number | null = null
   for (const { patterns, level } of SENIORITY_LEVELS) {
     if (patterns.some(p => p.test(title))) {
-      best = Math.max(best, level)
+      matched = matched === null ? level : Math.max(matched, level)
     }
   }
-  return best
+  return matched ?? 3 // default mid-level only when no keyword matched
 }
 
 function extractExperienceTypes(title: string): string[] {
